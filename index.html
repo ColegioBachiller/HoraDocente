@@ -1,0 +1,1885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Horarios Docentes</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- jsPDF para exportar a PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <!-- Chart.js para gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .loading {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            font-size: 1.5rem;
+        }
+        .schedule-cell {
+            min-height: 60px;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 10px !important;
+        }
+        .schedule-cell:hover {
+            transform: scale(1.02);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .free-hour {
+            background-color: #FEF3C7;
+            font-weight: bold;
+        }
+        .active-tab {
+            background-color: #3B82F6;
+            color: white;
+        }
+        .course-card {
+            transition: all 0.3s;
+        }
+        .course-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+        .teacher-active {
+            border-left: 4px solid #10B981;
+        }
+        .teacher-inactive {
+            border-left: 4px solid #EF4444;
+            background-color: #FEF2F2;
+        }
+        .loader {
+            border-top-color: #3B82F6;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        .hour-checkbox:checked + label {
+            background-color: #3B82F6;
+            color: white;
+        }
+        .conflict-warning {
+            border: 2px solid #EF4444;
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0% { border-color: #EF4444; }
+            50% { border-color: #FCA5A5; }
+            100% { border-color: #EF4444; }
+        }
+        .day-btn {
+            transition: all 0.3s;
+        }
+        .day-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+        .teacher-name {
+            font-weight: bold;
+            text-align: center;
+            font-size: 10px !important;
+        }
+        .subject-name {
+            font-weight: bold;
+            text-align: center;
+            font-size: 10px !important;
+        }
+        .status-active {
+            color: #FFFFFF;
+            font-weight: bold;
+            text-align: center;
+            font-size: 10px !important;
+            background-color: #059669;
+            padding: 2px 4px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        .status-inactive {
+            color: #FFFFFF;
+            font-weight: bold;
+            text-align: center;
+            font-size: 10px !important;
+            background-color: #DC2626;
+            padding: 2px 4px;
+            border-radius: 3px;
+            display: inline-block;
+        }
+        
+        /* Nuevos colores vibrantes para materias */
+        .materia-ARTE { 
+            background-color: #FF6B6B !important; 
+            color: #FFFFFF !important;
+        }
+        .materia-BIOLOGIA { 
+            background-color: #4ECDC4 !important; 
+            color: #000000 !important;
+        }
+        .materia-CIENCIAS-POLITICAS { 
+            background-color: #45B7D1 !important; 
+            color: #FFFFFF !important;
+        }
+        .materia-COMUNICACION-Y-SOCIEDAD { 
+            background-color: #FFA07A !important; 
+            color: #000000 !important;
+        }
+        .materia-ECONOMIA { 
+            background-color: #98D8C8 !important; 
+            color: #000000 !important;
+        }
+        .materia-EDUCACION-ARTISTICA { 
+            background-color: #F7DC6F !important; 
+            color: #000000 !important;
+        }
+        .materia-EDUCACION-FISICA { 
+            background-color: #BB8FCE !important; 
+            color: #FFFFFF !important;
+        }
+        .materia-EDUCACION-TECNOLOGICA { 
+            background-color: #85C1E9 !important; 
+            color: #000000 !important;
+        }
+        .materia-FILOSOFIA { 
+            background-color: #F8C471 !important; 
+            color: #000000 !important;
+        }
+        .materia-FORMACION-ETICA-Y-CIUDADANA { 
+            background-color: #82E0AA !important; 
+            color: #000000 !important;
+        }
+        .materia-FISICA { 
+            background-color: #F1948A !important; 
+            color: #000000 !important;
+        }
+        .materia-GEOGRAFIA { 
+            background-color: #7DCEA0 !important; 
+            color: #000000 !important;
+        }
+        .materia-GEOGRAFIA-AMBIENTAL { 
+            background-color: #7FB3D5 !important; 
+            color: #000000 !important;
+        }
+        .materia-HISTORIA { 
+            background-color: #F9E79F !important; 
+            color: #000000 !important;
+        }
+        .materia-HISTORIA-DEL-PENSAMIENTO-SOCIAL { 
+            background-color: #D2B4DE !important; 
+            color: #000000 !important;
+        }
+        .materia-HISTORIA-REGIONAL { 
+            background-color: #A9DFBF !important; 
+            color: #000000 !important;
+        }
+        .materia-LENGUA-EXTRANJERA { 
+            background-color: #F5B7B1 !important; 
+            color: #000000 !important;
+        }
+        .materia-LENGUA-Y-LITERATURA { 
+            background-color: #AED6F1 !important; 
+            color: #000000 !important;
+        }
+        .materia-MATEMATICA { 
+            background-color: #ABEBC6 !important; 
+            color: #000000 !important;
+        }
+        .materia-PROBLEMATICA-SOCIAL-CONTEMPORANEA { 
+            background-color: #FAD7A0 !important; 
+            color: #000000 !important;
+        }
+        .materia-PROYECTO-DE-INVESTIGACION { 
+            background-color: #D6EAF8 !important; 
+            color: #000000 !important;
+        }
+        .materia-PSICOLOGIA { 
+            background-color: #EDBB99 !important; 
+            color: #000000 !important;
+        }
+        .materia-QUIMICA { 
+            background-color: #A3E4D7 !important; 
+            color: #000000 !important;
+        }
+        .materia-SOCIOLOGIA { 
+            background-color: #F5CBA7 !important; 
+            color: #000000 !important;
+        }
+        .materia-TERRITORIOS-DEL-CAPITALISMO-GLOBAL { 
+            background-color: #D5DBDB !important; 
+            color: #000000 !important;
+        }
+        
+        /* Estilos para TV */
+        .tv-mode {
+            font-size: 10px;
+        }
+        .tv-mode th {
+            font-size: 9px;
+            padding: 4px 2px;
+        }
+        .tv-mode td {
+            font-size: 9px;
+            padding: 4px 2px;
+        }
+        .tv-header {
+            font-size: 14px;
+        }
+        
+        /* Mejora de contraste para textos */
+        .high-contrast-text {
+            font-weight: bold;
+        }
+        .dark-text {
+            color: #000000 !important;
+        }
+        .light-text {
+            color: #FFFFFF !important;
+        }
+        
+        /* Tamaño de fuente aumentado para tablas */
+        .large-table {
+            font-size: 15px !important;
+        }
+        .large-table th {
+            font-size: 14px !important;
+            padding: 8px 12px !important;
+        }
+        .large-table td {
+            font-size: 14px !important;
+            padding: 8px 12px !important;
+        }
+        
+        /* Nuevos estilos para gráficos */
+        .chart-container {
+            position: relative;
+            height: 300px;
+            width: 100%;
+        }
+        .charts-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        @media (max-width: 768px) {
+            .charts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 tv-mode">
+    <div id="app">
+        <!-- Encabezado -->
+        <header class="bg-blue-600 text-white p-4 shadow-md">
+            <div class="container mx-auto flex justify-between items-center">
+                <h1 class="text-2xl font-bold tv-header">Gestión de Horarios Docentes</h1>
+                <div class="flex space-x-4">
+                    <button id="scheduleTab" class="px-4 py-2 rounded-md active-tab tv-header">Horarios</button>
+                    <button id="licenseTab" class="px-4 py-2 rounded-md bg-white text-blue-600 tv-header">Licencias</button>
+                    <button id="dataTab" class="px-4 py-2 rounded-md bg-white text-blue-600 tv-header">Carga de Datos</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Sección de Horarios -->
+        <div id="scheduleSection" class="container mx-auto p-4">
+            <!-- Selector de Turno -->
+            <div id="shiftSelector" class="bg-white p-4 rounded-lg shadow-md mb-6">
+                <h2 class="text-xl font-bold mb-4 tv-header">Seleccionar Turno</h2>
+                <div class="flex space-x-4">
+                    <button class="shift-btn px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 focus:outline-none tv-header" data-shift="Mañana">Turno Mañana</button>
+                    <button class="shift-btn px-6 py-3 bg-blue-500 text-white rounded-lg hover:bg-blue-600 focus:outline-none tv-header" data-shift="Tarde">Turno Tarde</button>
+                </div>
+            </div>
+
+            <!-- Selector de Días -->
+            <div id="daySelector" class="bg-white p-4 rounded-lg shadow-md mb-6 hidden">
+                <h2 class="text-xl font-bold mb-4 tv-header">Seleccionar Día - Turno <span id="currentShiftDisplay"></span></h2>
+                <div class="grid grid-cols-5 gap-4">
+                    <button class="day-btn px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none tv-header" data-day="Lunes">Lunes</button>
+                    <button class="day-btn px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none tv-header" data-day="Martes">Martes</button>
+                    <button class="day-btn px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none tv-header" data-day="Miércoles">Miércoles</button>
+                    <button class="day-btn px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none tv-header" data-day="Jueves">Jueves</button>
+                    <button class="day-btn px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 focus:outline-none tv-header" data-day="Viernes">Viernes</button>
+                </div>
+            </div>
+
+            <!-- Horario del Día Seleccionado -->
+            <div id="daySchedule" class="bg-white p-6 rounded-lg shadow-md hidden">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold tv-header">Horarios del <span id="currentDayDisplay"></span> - Turno <span id="currentShiftDayDisplay"></span></h2>
+                    <div class="flex space-x-2">
+                        <span id="currentDate" class="text-gray-600 tv-header"></span>
+                        <button id="exportSchedulePDF" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md tv-header">Exportar PDF</button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 tv-mode">
+                        <thead class="bg-gray-800 text-white">
+                            <tr>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">Hora</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">1° 1°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">1° 2°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">1° 3°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">2° 1°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">2° 2°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">2° 3°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">3° 1°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">3° 2°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">3° 3°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">4° 1°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">4° 2°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">4° 3°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">5° 1°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">5° 2°</th>
+                                <th class="px-2 py-2 text-center text-xs font-bold uppercase tracking-wider">5° 3°</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dayScheduleTable" class="bg-white divide-y divide-gray-200">
+                            <!-- El horario se generará dinámicamente con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+                
+                <div class="mt-6 flex justify-end">
+                    <button id="backToDays" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-md tv-header">Volver a Días</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Licencias -->
+        <div id="licenseSection" class="container mx-auto p-4 hidden">
+            <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold tv-header">Registro de Licencias</h2>
+                    <button id="exportLicensesPDF" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md tv-header">Exportar PDF</button>
+                </div>
+                
+                <form id="licenseForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Docente</label>
+                        <select id="teacherName" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar docente</option>
+                            <!-- Los docentes se cargarán dinámicamente -->
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Tipo de Licencia</label>
+                        <select id="licenseType" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar tipo</option>
+                            <option value="Artículo 22 - Corto Tratamiento">Artículo 22 - Corto Tratamiento</option>
+                            <option value="Artículo 24 - Largo Tratamiento">Artículo 24 - Largo Tratamiento</option>
+                            <option value="Artículo 30">Artículo 30</option>
+                            <option value="Artículo 40 - Atención de un Familiar Enfermo">Artículo 40 - Atención de un Familiar Enfermo</option>
+                            <option value="Artículo 41 - Atención de Hijos Discapacitados Neurológicos">Artículo 41 - Atención de Hijos Discapacitados Neurológicos</option>
+                            <option value="Artículo 42 - Por Maternidad">Artículo 42 - Por Maternidad</option>
+                            <option value="Artículo 49 - Por Paternidad">Artículo 49 - Por Paternidad</option>
+                            <option value="Artículo 50 - Por Fallecimiento de un Familiar">Artículo 50 - Por Fallecimiento de un Familiar</option>
+                            <option value="Artículo 51 - Por Matrimonio">Artículo 51 - Por Matrimonio</option>
+                            <option value="Artículo 55 - Por Rendir Exámenes">Artículo 55 - Por Rendir Exámenes</option>
+                            <option value="Artículo 74">Artículo 74</option>
+                            <option value="Artículo 1185">Artículo 1185</option>
+                            <option value="Paro">Paro</option>
+                            <option value="Otro">Otro</option>
+                        </select>
+                    </div>
+                    
+                    <div id="customLicenseContainer" class="hidden md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Especificar Artículo</label>
+                        <input type="text" id="customLicense" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Especifique el artículo de licencia">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Fecha Inicio</label>
+                        <input type="date" id="startDate" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Fecha Fin</label>
+                        <input type="date" id="endDate" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Cursos Afectados</label>
+                        <div class="grid grid-cols-3 md:grid-cols-5 gap-2" id="affectedCoursesContainer">
+                            <!-- Los cursos se generarán dinámicamente con JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Materias Afectadas</label>
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="affectedSubjectsContainer">
+                            <!-- Las materias se generarán dinámicamente con JavaScript -->
+                        </div>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Documentación Adjunta</label>
+                        <textarea id="licenseDescription" rows="3" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Documentación presentada por el docente"></textarea>
+                    </div>
+                    
+                    <div class="md:col-span-2 flex justify-end space-x-4">
+                        <button type="reset" class="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 tv-header">Limpiar</button>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 tv-header">Registrar Licencia</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- NUEVA SECCIÓN: Gráficos de Licencias -->
+            <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+                <h2 class="text-xl font-bold mb-4 tv-header">Estadísticas de Licencias</h2>
+                <div class="charts-grid">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2 tv-header">Licencias por Docente</h3>
+                        <div class="chart-container">
+                            <canvas id="teacherLicenseChart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2 tv-header">Licencias por Tipo</h3>
+                        <div class="chart-container">
+                            <canvas id="licenseTypeChart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lista de Licencias Registradas -->
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <h2 class="text-xl font-bold mb-4 tv-header">Licencias Registradas</h2>
+                
+                <!-- Filtros de búsqueda para licencias -->
+                <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-3 tv-header">Filtros de Búsqueda</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Buscar por Docente</label>
+                            <input type="text" id="searchTeacherLicense" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Nombre del docente">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Fecha Desde</label>
+                            <input type="date" id="filterDateFrom" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Fecha Hasta</label>
+                            <input type="date" id="filterDateTo" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header">
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button id="applyFiltersLicense" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 tv-header mr-2">Aplicar Filtros</button>
+                        <button id="clearFiltersLicense" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 tv-header">Limpiar Filtros</button>
+                    </div>
+                </div>
+                
+                <div id="licensesList" class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 large-table">
+                        <thead class="bg-gray-800 text-white">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Docente</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Tipo</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Fecha Inicio</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Fecha Fin</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Días</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Horas</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="licensesTable" class="bg-white divide-y divide-gray-200">
+                            <!-- Las licencias se generarán dinámicamente con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Sección de Carga de Datos -->
+        <div id="dataSection" class="container mx-auto p-4 hidden">
+            <div class="bg-white p-6 rounded-lg shadow-md">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-xl font-bold tv-header">Carga de Datos Docentes</h2>
+                    <button id="exportDataPDF" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-md tv-header">Exportar PDF</button>
+                </div>
+                
+                <form id="dataForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Apellido y Nombre del Docente</label>
+                        <input type="text" id="dataTeacherName" list="teacherNames" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required placeholder="Ej: González, María">
+                        <datalist id="teacherNames">
+                            <!-- Los nombres de docentes se cargarán dinámicamente -->
+                        </datalist>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Turno</label>
+                        <select id="dataShift" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar turno</option>
+                            <option value="Mañana">Mañana</option>
+                            <option value="Tarde">Tarde</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Materia</label>
+                        <select id="dataSubject" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar materia</option>
+                            <option value="ARTE">ARTE</option>
+                            <option value="BIOLOGÍA">BIOLOGÍA</option>
+                            <option value="CIENCIAS POLÍTICAS">CIENCIAS POLÍTICAS</option>
+                            <option value="COMUNICACIÓN Y SOCIEDAD">COMUNICACIÓN Y SOCIEDAD</option>
+                            <option value="ECONOMÍA">ECONOMÍA</option>
+                            <option value="EDUCACIÓN ARTÍSTICA">EDUCACIÓN ARTÍSTICA</option>
+                            <option value="EDUCACIÓN FÍSICA">EDUCACIÓN FÍSICA</option>
+                            <option value="EDUCACIÓN TECNOLÓGICA">EDUCACIÓN TECNOLÓGICA</option>
+                            <option value="FILOSOFÍA">FILOSOFÍA</option>
+                            <option value="FORMACIÓN ÉTICA Y CIUDADANA">FORMACIÓN ÉTICA Y CIUDADANA</option>
+                            <option value="FÍSICA">FÍSICA</option>
+                            <option value="GEOGRAFÍA">GEOGRAFÍA</option>
+                            <option value="GEOGRAFÍA AMBIENTAL">GEOGRAFÍA AMBIENTAL</option>
+                            <option value="HISTORIA">HISTORIA</option>
+                            <option value="HISTORIA DEL PENSAMIENTO SOCIAL">HISTORIA DEL PENSAMIENTO SOCIAL</option>
+                            <option value="HISTORIA REGIONAL">HISTORIA REGIONAL</option>
+                            <option value="LENGUA EXTRANJERA">LENGUA EXTRANJERA</option>
+                            <option value="LENGUA Y LITERATURA">LENGUA Y LITERATURA</option>
+                            <option value="MATEMÁTICA">MATEMÁTICA</option>
+                            <option value="PROBLEMÁTICA SOCIAL CONTEMPORÁNEA">PROBLEMÁTICA SOCIAL CONTEMPORÁNEA</option>
+                            <option value="PROYECTO DE INVESTIGACIÓN">PROYECTO DE INVESTIGACIÓN</option>
+                            <option value="PSICOLOGÍA">PSICOLOGÍA</option>
+                            <option value="QUÍMICA">QUÍMICA</option>
+                            <option value="SOCIOLOGÍA">SOCIOLOGÍA</option>
+                            <option value="TERRITORIOS DEL CAPITALISMO GLOBAL">TERRITORIOS DEL CAPITALISMO GLOBAL</option>
+                            <option value="Otra">Otra</option>
+                        </select>
+                    </div>
+                    
+                    <div id="customSubjectContainer" class="hidden md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Nombre de la Materia</label>
+                        <input type="text" id="customSubject" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Especifique la materia">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Curso</label>
+                        <select id="dataCourse" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar curso</option>
+                            <optgroup label="Primer Año">
+                                <option value="11">1° 1°</option>
+                                <option value="12">1° 2°</option>
+                                <option value="13">1° 3°</option>
+                            </optgroup>
+                            <optgroup label="Segundo Año">
+                                <option value="21">2° 1°</option>
+                                <option value="22">2° 2°</option>
+                                <option value="23">2° 3°</option>
+                            </optgroup>
+                            <optgroup label="Tercer Año">
+                                <option value="31">3° 1°</option>
+                                <option value="32">3° 2°</option>
+                                <option value="33">3° 3°</option>
+                            </optgroup>
+                            <optgroup label="Cuarto Año">
+                                <option value="41">4° 1°</option>
+                                <option value="42">4° 2°</option>
+                                <option value="43">4° 3°</option>
+                            </optgroup>
+                            <optgroup label="Quinto Año">
+                                <option value="51">5° 1°</option>
+                                <option value="52">5° 2°</option>
+                                <option value="53">5° 3°</option>
+                            </optgroup>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Día</label>
+                        <select id="dataDay" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" required>
+                            <option value="">Seleccionar día</option>
+                            <option value="Lunes">Lunes</option>
+                            <option value="Martes">Martes</option>
+                            <option value="Miércoles">Miércoles</option>
+                            <option value="Jueves">Jueves</option>
+                            <option value="Viernes">Viernes</option>
+                        </select>
+                    </div>
+                    
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Horas</label>
+                        <div class="grid grid-cols-7 gap-2" id="hoursContainer">
+                            <div class="relative">
+                                <input type="checkbox" id="hour1" class="hour-checkbox absolute opacity-0" value="1">
+                                <label for="hour1" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">1°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour2" class="hour-checkbox absolute opacity-0" value="2">
+                                <label for="hour2" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">2°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour3" class="hour-checkbox absolute opacity-0" value="3">
+                                <label for="hour3" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">3°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour4" class="hour-checkbox absolute opacity-0" value="4">
+                                <label for="hour4" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">4°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour5" class="hour-checkbox absolute opacity-0" value="5">
+                                <label for="hour5" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">5°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour6" class="hour-checkbox absolute opacity-0" value="6">
+                                <label for="hour6" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">6°</label>
+                            </div>
+                            <div class="relative">
+                                <input type="checkbox" id="hour7" class="hour-checkbox absolute opacity-0" value="7">
+                                <label for="hour7" class="block text-center py-2 border rounded-md cursor-pointer hover:bg-blue-100 tv-header">7°</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="md:col-span-2 flex justify-end space-x-4">
+                        <button type="reset" class="px-6 py-2 border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50 tv-header">Limpiar</button>
+                        <button type="submit" class="px-6 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 tv-header">Guardar Horario</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Lista de Horarios Cargados -->
+            <div class="bg-white p-6 rounded-lg shadow-md mt-6">
+                <h2 class="text-xl font-bold mb-4 tv-header">Horarios Cargados</h2>
+                
+                <!-- Filtros de búsqueda para horarios -->
+                <div class="bg-gray-50 p-4 rounded-lg mb-6">
+                    <h3 class="text-lg font-semibold mb-3 tv-header">Filtros de Búsqueda</h3>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Buscar por Docente</label>
+                            <input type="text" id="searchTeacherSchedule" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Nombre del docente">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2 tv-header">Buscar por Materia</label>
+                            <input type="text" id="searchSubject" class="w-full px-4 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 tv-header" placeholder="Nombre de la materia">
+                        </div>
+                    </div>
+                    <div class="mt-4 flex justify-end">
+                        <button id="applyFiltersSchedule" class="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 tv-header mr-2">Aplicar Filtros</button>
+                        <button id="clearFiltersSchedule" class="px-4 py-2 bg-gray-500 text-white rounded-md hover:bg-gray-600 tv-header">Limpiar Filtros</button>
+                    </div>
+                </div>
+                
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200 large-table">
+                        <thead class="bg-gray-800 text-white">
+                            <tr>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Docente</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Turno</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Curso</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Materia</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Día</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Hora</th>
+                                <th class="px-4 py-3 text-left font-bold uppercase tracking-wider">Acciones</th>
+                            </tr>
+                        </thead>
+                        <tbody id="schedulesTable" class="bg-white divide-y divide-gray-200">
+                            <!-- Los horarios se generarán dinámicamente con JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal para editar horario -->
+        <div id="scheduleModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden z-50">
+            <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+                <h2 class="text-xl font-bold mb-4 tv-header">Editar Horario</h2>
+                <form id="scheduleForm">
+                    <input type="hidden" id="scheduleId">
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2 tv-header" for="modalTeacherName">Docente</label>
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline tv-header" id="modalTeacherName" type="text" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="block text-gray-700 text-sm font-bold mb-2 tv-header" for="modalSubject">Materia</label>
+                        <input class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline tv-header" id="modalSubject" type="text" required>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <button class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline tv-header" type="submit">
+                            Guardar
+                        </button>
+                        <button class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline tv-header" type="button" id="cancelSchedule">
+                            Cancelar
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Modal de confirmación -->
+        <div id="confirmationModal" class="fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center hidden z-50">
+            <div class="bg-white rounded-lg shadow-xl p-6 w-full max-w-md">
+                <h2 class="text-xl font-bold mb-4 tv-header" id="confirmationTitle">Confirmación</h2>
+                <p id="confirmationMessage" class="mb-6 tv-header"></p>
+                <div class="flex justify-end space-x-4">
+                    <button id="confirmCancel" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded tv-header">Cancelar</button>
+                    <button id="confirmAction" class="bg-blue-600 hover:blue-700 text-white font-bold py-2 px-4 rounded tv-header">Aceptar</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading -->
+        <div id="loading" class="fixed inset-0 bg-white bg-opacity-90 flex items-center justify-center z-50">
+            <div class="text-center">
+                <div class="loader ease-linear rounded-full border-4 border-t-4 border-gray-200 h-12 w-12 mb-4 mx-auto"></div>
+                <h2 class="text-xl font-semibold tv-header">Cargando datos...</h2>
+                <p class="text-gray-600 tv-header">Por favor espere mientras se conecta con la base de datos</p>
+            </div>
+        </div>
+
+        <!-- Error -->
+        <div id="error" class="fixed inset-0 bg-red-100 flex items-center justify-center hidden z-50">
+            <div class="bg-white p-6 rounded-lg shadow-lg text-center">
+                <h2 class="text-xl font-bold text-red-600 mb-4 tv-header">Error de conexión</h2>
+                <p class="mb-4 tv-header">No se pudo conectar a la base de datos. Por favor, verifique su conexión a internet e intente nuevamente.</p>
+                <button id="retryButton" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded tv-header">
+                    Reintentar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Variables globales
+        let schedules = [];
+        let leaves = [];
+        let currentShift = '';
+        let currentDay = '';
+        let courses = [];
+        let currentAction = null;
+        let currentActionData = null;
+        const subjects = [
+            "ARTE", "BIOLOGÍA", "CIENCIAS POLÍTICAS", "COMUNICACIÓN Y SOCIEDAD", "ECONOMÍA", 
+            "EDUCACIÓN ARTÍSTICA", "EDUCACIÓN FÍSICA", "EDUCACIÓN TECNOLÓGICA", "FILOSOFÍA", 
+            "FORMACIÓN ÉTICA Y CIUDADANA", "FÍSICA", "GEOGRAFÍA", "GEOGRAFÍA AMBIENTAL", 
+            "HISTORIA", "HISTORIA DEL PENSAMIENTO SOCIAL", "HISTORIA REGIONAL", "LENGUA EXTRANJERA", 
+            "LENGUA Y LITERATURA", "MATEMÁTICA", "PROBLEMÁTICA SOCIAL CONTEMPORÁNEA", 
+            "PROYECTO DE INVESTIGACIÓN", "PSICOLOGÍA", "QUÍMICA", "SOCIOLOGÍA", 
+            "TERRITORIOS DEL CAPITALISMO GLOBAL"
+        ];
+
+        // Mapeo de materias a nombres de clase CSS (sin caracteres especiales)
+        const subjectToClassMap = {
+            "ARTE": "ARTE",
+            "BIOLOGÍA": "BIOLOGIA",
+            "CIENCIAS POLÍTICAS": "CIENCIAS-POLITICAS",
+            "COMUNICACIÓN Y SOCIEDAD": "COMUNICACION-Y-SOCIEDAD",
+            "ECONOMÍA": "ECONOMIA",
+            "EDUCACIÓN ARTÍSTICA": "EDUCACION-ARTISTICA",
+            "EDUCACIÓN FÍSICA": "EDUCACION-FISICA",
+            "EDUCACIÓN TECNOLÓGICA": "EDUCACION-TECNOLOGICA",
+            "FILOSOFÍA": "FILOSOFIA",
+            "FORMACIÓN ÉTICA Y CIUDADANA": "FORMACION-ETICA-Y-CIUDADANA",
+            "FÍSICA": "FISICA",
+            "GEOGRAFÍA": "GEOGRAFIA",
+            "GEOGRAFÍA AMBIENTAL": "GEOGRAFIA-AMBIENTAL",
+            "HISTORIA": "HISTORIA",
+            "HISTORIA DEL PENSAMIENTO SOCIAL": "HISTORIA-DEL-PENSAMIENTO-SOCIAL",
+            "HISTORIA REGIONAL": "HISTORIA-REGIONAL",
+            "LENGUA EXTRANJERA": "LENGUA-EXTRANJERA",
+            "LENGUA Y LITERATURA": "LENGUA-Y-LITERATURA",
+            "MATEMÁTICA": "MATEMATICA",
+            "PROBLEMÁTICA SOCIAL CONTEMPORÁNEA": "PROBLEMATICA-SOCIAL-CONTEMPORANEA",
+            "PROYECTO DE INVESTIGACIÓN": "PROYECTO-DE-INVESTIGACION",
+            "PSICOLOGÍA": "PSICOLOGIA",
+            "QUÍMICA": "QUIMICA",
+            "SOCIOLOGÍA": "SOCIOLOGIA",
+            "TERRITORIOS DEL CAPITALISMO GLOBAL": "TERRITORIOS-DEL-CAPITALISMO-GLOBAL"
+        };
+
+        // Inicializar la aplicación cuando el DOM esté listo
+        document.addEventListener('DOMContentLoaded', function() {
+            initializeCourses();
+            setupEventListeners();
+            loadLocalData();
+            updateCurrentDate();
+        });
+
+        // Actualizar fecha actual
+        function updateCurrentDate() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('es-ES', options);
+        }
+
+        // Cargar datos desde localStorage
+        function loadLocalData() {
+            document.getElementById('loading').classList.remove('hidden');
+            
+            // Simular una demora de carga
+            setTimeout(() => {
+                // Intentar cargar datos desde localStorage
+                try {
+                    const savedSchedules = localStorage.getItem('teacherSchedules');
+                    const savedLeaves = localStorage.getItem('teacherLeaves');
+                    
+                    if (savedSchedules) {
+                        schedules = JSON.parse(savedSchedules);
+                    }
+                    
+                    if (savedLeaves) {
+                        leaves = JSON.parse(savedLeaves);
+                    }
+                    
+                    console.log("Datos cargados desde localStorage");
+                } catch (error) {
+                    console.error("Error cargando datos:", error);
+                    // Inicializar con arrays vacíos si hay error
+                    schedules = [];
+                    leaves = [];
+                }
+
+                document.getElementById('loading').classList.add('hidden');
+                renderLicenseCourses();
+                renderLicensesTable();
+                renderSchedulesTable();
+                loadTeachers();
+                loadTeacherNames();
+                renderSubjects();
+                updateLicenseCharts();
+                
+            }, 500);
+        }
+
+        // Guardar datos en localStorage
+        function saveData() {
+            try {
+                localStorage.setItem('teacherSchedules', JSON.stringify(schedules));
+                localStorage.setItem('teacherLeaves', JSON.stringify(leaves));
+                console.log("Datos guardados en localStorage");
+            } catch (error) {
+                console.error("Error guardando datos:", error);
+                alert("Error al guardar los datos. Es posible que haya excedido el límite de almacenamiento.");
+            }
+        }
+
+        // Inicializar la lista de cursos
+        function initializeCourses() {
+            const years = [1, 2, 3, 4, 5];
+            const divisions = ['1°', '2°', '3°'];
+            
+            years.forEach(year => {
+                divisions.forEach(division => {
+                    courses.push({
+                        id: `${year}${division.charAt(0)}`,
+                        year: year,
+                        division: division,
+                        name: `${year}° ${division}`
+                    });
+                });
+            });
+        }
+
+        // Configurar event listeners
+        function setupEventListeners() {
+            // Navegación entre pestañas
+            document.getElementById('scheduleTab').addEventListener('click', () => showSection('schedule'));
+            document.getElementById('licenseTab').addEventListener('click', () => showSection('license'));
+            document.getElementById('dataTab').addEventListener('click', () => showSection('data'));
+
+            // Selector de turno
+            document.querySelectorAll('.shift-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentShift = e.target.dataset.shift;
+                    document.getElementById('currentShiftDisplay').textContent = currentShift;
+                    document.getElementById('shiftSelector').classList.add('hidden');
+                    document.getElementById('daySelector').classList.remove('hidden');
+                });
+            });
+
+            // Selector de días
+            document.querySelectorAll('.day-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    currentDay = e.target.dataset.day;
+                    document.getElementById('currentDayDisplay').textContent = currentDay;
+                    document.getElementById('currentShiftDayDisplay').textContent = currentShift;
+                    document.getElementById('daySelector').classList.add('hidden');
+                    document.getElementById('daySchedule').classList.remove('hidden');
+                    renderDaySchedule();
+                });
+            });
+
+            // Botón volver a días
+            document.getElementById('backToDays').addEventListener('click', () => {
+                document.getElementById('daySchedule').classList.add('hidden');
+                document.getElementById('daySelector').classList.remove('hidden');
+            });
+
+            // Botones de modal
+            document.getElementById('cancelSchedule').addEventListener('click', () => {
+                document.getElementById('scheduleModal').classList.add('hidden');
+            });
+
+            // Formularios
+            document.getElementById('scheduleForm').addEventListener('submit', handleScheduleSubmit);
+            document.getElementById('licenseForm').addEventListener('submit', handleLicenseSubmit);
+            document.getElementById('dataForm').addEventListener('submit', handleDataSubmit);
+
+            // Mostrar campo personalizado para materia
+            document.getElementById('dataSubject').addEventListener('change', function() {
+                if (this.value === 'Otra') {
+                    document.getElementById('customSubjectContainer').classList.remove('hidden');
+                } else {
+                    document.getElementById('customSubjectContainer').classList.add('hidden');
+                }
+            });
+
+            // Mostrar campo personalizado para licencia
+            document.getElementById('licenseType').addEventListener('change', function() {
+                if (this.value === 'Otro') {
+                    document.getElementById('customLicenseContainer').classList.remove('hidden');
+                } else {
+                    document.getElementById('customLicenseContainer').classList.add('hidden');
+                }
+            });
+
+            // Reintentar conexión
+            document.getElementById('retryButton').addEventListener('click', loadLocalData);
+
+            // Modal de confirmación
+            document.getElementById('confirmCancel').addEventListener('click', () => {
+                document.getElementById('confirmationModal').classList.add('hidden');
+            });
+
+            document.getElementById('confirmAction').addEventListener('click', executeConfirmedAction);
+
+            // Botones de exportación a PDF
+            document.getElementById('exportSchedulePDF').addEventListener('click', exportSchedulePDF);
+            document.getElementById('exportLicensesPDF').addEventListener('click', exportLicensesPDF);
+            document.getElementById('exportDataPDF').addEventListener('click', exportDataPDF);
+
+            // Filtros de licencias
+            document.getElementById('applyFiltersLicense').addEventListener('click', applyLicenseFilters);
+            document.getElementById('clearFiltersLicense').addEventListener('click', clearLicenseFilters);
+
+            // Filtros de horarios
+            document.getElementById('applyFiltersSchedule').addEventListener('click', applyScheduleFilters);
+            document.getElementById('clearFiltersSchedule').addEventListener('click', clearScheduleFilters);
+        }
+
+        // Mostrar u ocultar secciones
+        function showSection(section) {
+            // Ocultar todas las secciones
+            document.getElementById('scheduleSection').classList.add('hidden');
+            document.getElementById('licenseSection').classList.add('hidden');
+            document.getElementById('dataSection').classList.add('hidden');
+            
+            // Restablecer pestañas
+            document.getElementById('scheduleTab').classList.remove('active-tab');
+            document.getElementById('licenseTab').classList.remove('active-tab');
+            document.getElementById('dataTab').classList.remove('active-tab');
+            
+            // Restablecer vista de horarios
+            document.getElementById('shiftSelector').classList.remove('hidden');
+            document.getElementById('daySelector').classList.add('hidden');
+            document.getElementById('daySchedule').classList.add('hidden');
+            
+            // Mostrar la sección seleccionada
+            if (section === 'schedule') {
+                document.getElementById('scheduleSection').classList.remove('hidden');
+                document.getElementById('scheduleTab').classList.add('active-tab');
+            } else if (section === 'license') {
+                document.getElementById('licenseSection').classList.remove('hidden');
+                document.getElementById('licenseTab').classList.add('active-tab');
+                renderLicenseCourses();
+                loadTeachers();
+                updateLicenseCharts(); // Actualizar gráficos al mostrar la sección
+            } else if (section === 'data') {
+                document.getElementById('dataSection').classList.remove('hidden');
+                document.getElementById('dataTab').classList.add('active-tab');
+                renderSchedulesTable();
+            }
+        }
+
+        // Cargar lista de docentes para el formulario de licencias
+        function loadTeachers() {
+            const teacherSelect = document.getElementById('teacherName');
+            teacherSelect.innerHTML = '<option value="">Seleccionar docente</option>';
+            
+            // Obtener lista única de docentes
+            const teachers = [...new Set(schedules.map(schedule => schedule.teacherName))];
+            
+            teachers.forEach(teacher => {
+                const option = document.createElement('option');
+                option.value = teacher;
+                option.textContent = teacher;
+                teacherSelect.appendChild(option);
+            });
+        }
+
+        // Cargar lista de nombres de docentes para autocompletar
+        function loadTeacherNames() {
+            const teacherNamesList = document.getElementById('teacherNames');
+            teacherNamesList.innerHTML = '';
+            
+            // Obtener lista única de docentes
+            const teachers = [...new Set(schedules.map(schedule => schedule.teacherName))];
+            
+            teachers.forEach(teacher => {
+                const option = document.createElement('option');
+                option.value = teacher;
+                teacherNamesList.appendChild(option);
+            });
+        }
+
+        // Renderizar horario del día seleccionado
+        function renderDaySchedule() {
+            const tableBody = document.getElementById('dayScheduleTable');
+            tableBody.innerHTML = '';
+            
+            if (!currentShift || !currentDay) return;
+            
+            // Crear filas para cada hora (1-7)
+            for (let hour = 1; hour <= 7; hour++) {
+                const row = document.createElement('tr');
+                
+                // Celda de hora
+                const hourCell = document.createElement('td');
+                hourCell.className = 'px-2 py-2 whitespace-nowrap text-sm font-bold text-gray-900 text-center bg-gray-100';
+                hourCell.textContent = `${hour}° hora`;
+                row.appendChild(hourCell);
+                
+                // Celdas para cada curso
+                courses.forEach(course => {
+                    const cell = document.createElement('td');
+                    cell.className = `px-1 py-1 whitespace-nowrap text-sm text-gray-900 schedule-cell border text-center`;
+                    
+                    // Buscar si hay un horario para esta celda
+                    const schedule = schedules.find(s => 
+                        s.year == course.year && 
+                        s.division === course.division && 
+                        s.shift === currentShift &&
+                        s.day === currentDay &&
+                        s.hour == hour
+                    );
+                    
+                    if (schedule) {
+                        // Verificar si el docente tiene licencia HOY
+                        const isOnLeave = isTeacherOnLeaveToday(schedule.teacherName);
+                        
+                        // Obtener clase de color para la materia
+                        const subjectClass = getSubjectColorClass(schedule.subject);
+                        
+                        cell.className += ` ${subjectClass}`;
+                        
+                        cell.innerHTML = `
+                            <div class="subject-name high-contrast-text">${schedule.subject}</div>
+                            <div class="teacher-name high-contrast-text">${schedule.teacherName.toUpperCase()}</div>
+                            <div class="${isOnLeave ? 'status-inactive' : 'status-active'}">${isOnLeave ? 'LIBRE' : 'ACTIVO'}</div>
+                        `;
+                    } else {
+                        // Celda vacía
+                        cell.innerHTML = '<div class="text-gray-400 text-center">-</div>';
+                    }
+                    
+                    row.appendChild(cell);
+                });
+                
+                tableBody.appendChild(row);
+            }
+        }
+
+        // Obtener clase de color para una materia
+        function getSubjectColorClass(subject) {
+            const className = subjectToClassMap[subject] || "default";
+            return `materia-${className}`;
+        }
+
+        // Verificar si un docente tiene licencia HOY
+        function isTeacherOnLeaveToday(teacherName) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0); // Normalizar la fecha para comparación
+            
+            return leaves.some(leave => {
+                const startDate = new Date(leave.startDate);
+                startDate.setHours(0, 0, 0, 0);
+                
+                const endDate = new Date(leave.endDate);
+                endDate.setHours(23, 59, 59, 999);
+                
+                return leave.teacherName === teacherName && 
+                       today >= startDate && 
+                       today <= endDate;
+            });
+        }
+
+        // Calcular horas reales afectadas por una licencia
+        function calculateActualHoursAffected(leave) {
+            const startDate = new Date(leave.startDate);
+            const endDate = new Date(leave.endDate);
+            
+            // Calcular días hábiles (lunes a viernes) en el rango de fechas
+            let workingDays = 0;
+            const currentDate = new Date(startDate);
+            
+            while (currentDate <= endDate) {
+                const dayOfWeek = currentDate.getDay();
+                // Lunes a Viernes (1-5)
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    workingDays++;
+                }
+                currentDate.setDate(currentDate.getDate() + 1);
+            }
+            
+            // Calcular horas reales afectadas según los horarios del docente
+            let totalHours = 0;
+            
+            // Buscar todos los horarios del docente
+            const teacherSchedules = schedules.filter(s => s.teacherName === leave.teacherName);
+            
+            // Para cada día hábil, contar las horas que el docente tiene asignadas
+            const currentDateForCalc = new Date(startDate);
+            while (currentDateForCalc <= endDate) {
+                const dayOfWeek = currentDateForCalc.getDay();
+                // Solo contar días hábiles (lunes a viernes)
+                if (dayOfWeek >= 1 && dayOfWeek <= 5) {
+                    const dayNames = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+                    const currentDayName = dayNames[dayOfWeek];
+                    
+                    // Contar horas del docente para este día
+                    const hoursThisDay = teacherSchedules.filter(s => s.day === currentDayName).length;
+                    totalHours += hoursThisDay;
+                }
+                currentDateForCalc.setDate(currentDateForCalc.getDate() + 1);
+            }
+            
+            return totalHours;
+        }
+
+        // Renderizar cursos en el formulario de licencias
+        function renderLicenseCourses() {
+            const container = document.getElementById('affectedCoursesContainer');
+            container.innerHTML = '';
+            
+            courses.forEach(course => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center';
+                div.innerHTML = `
+                    <input type="checkbox" id="course-${course.id}" name="affectedCourses" value="${course.id}" class="mr-2">
+                    <label for="course-${course.id}" class="text-sm tv-header">${course.name}</label>
+                `;
+                
+                container.appendChild(div);
+            });
+        }
+
+        // Renderizar materias en el formulario de licencias
+        function renderSubjects() {
+            const container = document.getElementById('affectedSubjectsContainer');
+            container.innerHTML = '';
+            
+            subjects.forEach(subject => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center';
+                div.innerHTML = `
+                    <input type="checkbox" id="subject-${subject}" name="affectedSubjects" value="${subject}" class="mr-2">
+                    <label for="subject-${subject}" class="text-sm tv-header">${subject}</label>
+                `;
+                
+                container.appendChild(div);
+            });
+        }
+
+        // Renderizar tabla de licencias
+        function renderLicensesTable(filteredLeaves = null) {
+            const tableBody = document.getElementById('licensesTable');
+            tableBody.innerHTML = '';
+            
+            const dataToRender = filteredLeaves || leaves;
+            
+            if (dataToRender.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="7" class="px-4 py-3 text-center text-gray-500 large-table">
+                        No hay licencias registradas
+                    </td>
+                `;
+                tableBody.appendChild(row);
+                return;
+            }
+            
+            dataToRender.forEach((leave, index) => {
+                const startDate = new Date(leave.startDate);
+                const endDate = new Date(leave.endDate);
+                const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+                
+                // Calcular horas REALES afectadas
+                const hoursAffected = calculateActualHoursAffected(leave);
+                
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap font-bold text-gray-900 large-table">${leave.teacherName}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${leave.type}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${formatDate(startDate)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${formatDate(endDate)}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${daysDiff}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${hoursAffected}</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-medium large-table">
+                        <button class="text-red-600 hover:text-red-900 delete-license large-table" data-id="${leave.id}">Eliminar</button>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // Agregar event listeners a los botones de eliminar
+            document.querySelectorAll('.delete-license').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    showConfirmation('Eliminar licencia', '¿Está seguro de que desea eliminar esta licencia?', 'deleteLicense', id);
+                });
+            });
+        }
+
+        // Aplicar filtros a licencias
+        function applyLicenseFilters() {
+            const teacherSearch = document.getElementById('searchTeacherLicense').value.toLowerCase();
+            const dateFrom = document.getElementById('filterDateFrom').value;
+            const dateTo = document.getElementById('filterDateTo').value;
+            
+            let filteredLeaves = leaves;
+            
+            // Filtrar por docente
+            if (teacherSearch) {
+                filteredLeaves = filteredLeaves.filter(leave => 
+                    leave.teacherName.toLowerCase().includes(teacherSearch)
+                );
+            }
+            
+            // Filtrar por fecha
+            if (dateFrom) {
+                filteredLeaves = filteredLeaves.filter(leave => 
+                    new Date(leave.startDate) >= new Date(dateFrom)
+                );
+            }
+            
+            if (dateTo) {
+                filteredLeaves = filteredLeaves.filter(leave => 
+                    new Date(leave.startDate) <= new Date(dateTo)
+                );
+            }
+            
+            renderLicensesTable(filteredLeaves);
+        }
+
+        // Limpiar filtros de licencias
+        function clearLicenseFilters() {
+            document.getElementById('searchTeacherLicense').value = '';
+            document.getElementById('filterDateFrom').value = '';
+            document.getElementById('filterDateTo').value = '';
+            renderLicensesTable();
+        }
+
+        // Renderizar tabla de horarios cargados
+        function renderSchedulesTable(filteredSchedules = null) {
+            const tableBody = document.getElementById('schedulesTable');
+            tableBody.innerHTML = '';
+            
+            const dataToRender = filteredSchedules || schedules;
+            
+            if (dataToRender.length === 0) {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td colspan="7" class="px-4 py-3 text-center text-gray-500 large-table">
+                        No hay horarios cargados
+                    </td>
+                `;
+                tableBody.appendChild(row);
+                return;
+            }
+            
+            dataToRender.forEach(schedule => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-4 py-3 whitespace-nowrap font-bold text-gray-900 large-table">${schedule.teacherName}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${schedule.shift}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${schedule.year}° ${schedule.division}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${schedule.subject}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${schedule.day}</td>
+                    <td class="px-4 py-3 whitespace-nowrap text-gray-500 large-table">${schedule.hour}° Hora</td>
+                    <td class="px-4 py-3 whitespace-nowrap font-medium large-table">
+                        <button class="text-blue-600 hover:text-blue-900 edit-schedule mr-2 large-table" data-id="${schedule.id}">Editar</button>
+                        <button class="text-red-600 hover:text-red-900 delete-schedule large-table" data-id="${schedule.id}">Eliminar</button>
+                    </td>
+                `;
+                
+                tableBody.appendChild(row);
+            });
+            
+            // Agregar event listeners a los botones de editar y eliminar
+            document.querySelectorAll('.edit-schedule').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    editSchedule(id);
+                });
+            });
+            
+            document.querySelectorAll('.delete-schedule').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const id = e.target.dataset.id;
+                    showConfirmation('Eliminar horario', '¿Está seguro de que desea eliminar este horario?', 'deleteSchedule', id);
+                });
+            });
+        }
+
+        // Aplicar filtros a horarios
+        function applyScheduleFilters() {
+            const teacherSearch = document.getElementById('searchTeacherSchedule').value.toLowerCase();
+            const subjectSearch = document.getElementById('searchSubject').value.toLowerCase();
+            
+            let filteredSchedules = schedules;
+            
+            // Filtrar por docente
+            if (teacherSearch) {
+                filteredSchedules = filteredSchedules.filter(schedule => 
+                    schedule.teacherName.toLowerCase().includes(teacherSearch)
+                );
+            }
+            
+            // Filtrar por materia
+            if (subjectSearch) {
+                filteredSchedules = filteredSchedules.filter(schedule => 
+                    schedule.subject.toLowerCase().includes(subjectSearch)
+                );
+            }
+            
+            renderSchedulesTable(filteredSchedules);
+        }
+
+        // Limpiar filtros de horarios
+        function clearScheduleFilters() {
+            document.getElementById('searchTeacherSchedule').value = '';
+            document.getElementById('searchSubject').value = '';
+            renderSchedulesTable();
+        }
+
+        // Mostrar modal de confirmación
+        function showConfirmation(title, message, action, data) {
+            document.getElementById('confirmationTitle').textContent = title;
+            document.getElementById('confirmationMessage').textContent = message;
+            document.getElementById('confirmationModal').classList.remove('hidden');
+            
+            currentAction = action;
+            currentActionData = data;
+        }
+
+        // Ejecutar acción confirmada
+        function executeConfirmedAction() {
+            document.getElementById('confirmationModal').classList.add('hidden');
+            
+            if (currentAction === 'deleteLicense') {
+                deleteLicense(currentActionData);
+            } else if (currentAction === 'deleteSchedule') {
+                deleteSchedule(currentActionData);
+            } else if (currentAction === 'saveScheduleWithConflict') {
+                saveSchedule(currentActionData, true);
+            }
+            
+            currentAction = null;
+            currentActionData = null;
+        }
+
+        // Formatear fecha para mostrar
+        function formatDate(date) {
+            return date.toLocaleDateString('es-ES');
+        }
+
+        // Editar horario
+        function editSchedule(id) {
+            const schedule = schedules.find(s => s.id === id);
+            if (schedule) {
+                document.getElementById('scheduleId').value = schedule.id;
+                document.getElementById('modalTeacherName').value = schedule.teacherName;
+                document.getElementById('modalSubject').value = schedule.subject;
+                
+                document.getElementById('scheduleModal').classList.remove('hidden');
+            }
+        }
+
+        // Manejar envío del formulario de horario
+        function handleScheduleSubmit(e) {
+            e.preventDefault();
+            
+            const scheduleId = document.getElementById('scheduleId').value;
+            const teacherName = document.getElementById('modalTeacherName').value;
+            const subject = document.getElementById('modalSubject').value;
+            
+            // Actualizar horario localmente
+            const scheduleIndex = schedules.findIndex(s => s.id === scheduleId);
+            if (scheduleIndex !== -1) {
+                schedules[scheduleIndex].teacherName = teacherName;
+                schedules[scheduleIndex].subject = subject;
+                
+                // Guardar datos en localStorage
+                saveData();
+                
+                document.getElementById('scheduleModal').classList.add('hidden');
+                if (currentDay && currentShift) {
+                    renderDaySchedule(); // Actualizar la vista
+                }
+                renderSchedulesTable();
+                loadTeachers();
+                loadTeacherNames();
+                alert("Horario actualizado correctamente");
+            }
+        }
+
+        // Manejar envío del formulario de licencia
+        function handleLicenseSubmit(e) {
+            e.preventDefault();
+            
+            let licenseType = document.getElementById('licenseType').value;
+            
+            // Si se seleccionó "Otro", usar el campo personalizado
+            if (licenseType === 'Otro') {
+                licenseType = document.getElementById('customLicense').value;
+                if (!licenseType) {
+                    alert("Por favor ingrese el artículo de licencia");
+                    return;
+                }
+            }
+            
+            // Obtener materias afectadas
+            const affectedSubjects = Array.from(document.querySelectorAll('input[name="affectedSubjects"]:checked')).map(cb => cb.value);
+            
+            const licenseData = {
+                teacherName: document.getElementById('teacherName').value,
+                type: licenseType,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value,
+                description: document.getElementById('licenseDescription').value,
+                affectedSubjects: affectedSubjects,
+                affectedCourses: Array.from(document.querySelectorAll('input[name="affectedCourses"]:checked')).map(cb => cb.value),
+                createdAt: new Date(),
+                id: Date.now().toString() + Math.random().toString(36).substr(2, 5) // ID único
+            };
+            
+            // Validar fechas
+            const startDate = new Date(licenseData.startDate);
+            const endDate = new Date(licenseData.endDate);
+            
+            if (startDate > endDate) {
+                alert("La fecha de inicio no puede ser posterior a la fecha de fin");
+                return;
+            }
+            
+            // Agregar a la lista local
+            leaves.push(licenseData);
+            
+            // Guardar datos en localStorage
+            saveData();
+            
+            renderLicensesTable();
+            updateLicenseCharts(); // Actualizar gráficos
+            document.getElementById('licenseForm').reset();
+            document.getElementById('customLicenseContainer').classList.add('hidden');
+            alert("Licencia registrada correctamente");
+            
+            // Actualizar la vista de horarios si está visible
+            if (currentDay && currentShift) {
+                renderDaySchedule();
+            }
+        }
+
+        // Manejar envío del formulario de datos
+        function handleDataSubmit(e) {
+            e.preventDefault();
+            
+            // Obtener los valores del formulario
+            const teacherName = document.getElementById('dataTeacherName').value;
+            const shift = document.getElementById('dataShift').value;
+            let subject = document.getElementById('dataSubject').value;
+            const course = document.getElementById('dataCourse').value;
+            const day = document.getElementById('dataDay').value;
+            
+            // Obtener horas seleccionadas
+            const selectedHours = Array.from(document.querySelectorAll('.hour-checkbox:checked')).map(cb => parseInt(cb.value));
+            
+            // Si se seleccionó "Otra" materia, usar el campo personalizado
+            if (subject === 'Otra') {
+                subject = document.getElementById('customSubject').value;
+                if (!subject) {
+                    alert("Por favor ingrese el nombre de la materia");
+                    return;
+                }
+            }
+            
+            // Validar que todos los campos estén completos
+            if (!teacherName || !shift || !subject || !course || !day || selectedHours.length === 0) {
+                alert("Por favor complete todos los campos");
+                return;
+            }
+            
+            // Extraer año y división del código del curso
+            const year = parseInt(course[0]);
+            const divisionIndex = parseInt(course[1]) - 1;
+            const divisions = ['1°', '2°', '3°'];
+            const division = divisions[divisionIndex];
+            
+            // Crear objetos de horario para cada hora seleccionada
+            selectedHours.forEach(hour => {
+                const scheduleData = {
+                    teacherName: teacherName,
+                    shift: shift,
+                    year: year,
+                    division: division,
+                    subject: subject,
+                    day: day,
+                    hour: hour,
+                    id: Date.now().toString() + Math.random().toString(36).substr(2, 5) // ID único
+                };
+                
+                schedules.push(scheduleData);
+            });
+            
+            // Guardar datos en localStorage
+            saveData();
+            
+            renderSchedulesTable();
+            document.getElementById('dataForm').reset();
+            document.getElementById('customSubjectContainer').classList.add('hidden');
+            loadTeachers();
+            loadTeacherNames();
+            alert("Horario guardado correctamente");
+            
+            // Si estamos viendo un día, actualizar la vista
+            if (currentDay && currentShift) {
+                renderDaySchedule();
+            }
+        }
+
+        // Eliminar licencia
+        function deleteLicense(id) {
+            // Eliminar localmente
+            leaves = leaves.filter(leave => leave.id !== id);
+            
+            // Guardar datos en localStorage
+            saveData();
+            
+            renderLicensesTable();
+            updateLicenseCharts(); // Actualizar gráficos
+            alert("Licencia eliminada correctamente");
+            
+            // Actualizar la vista de horarios si está visible
+            if (currentDay && currentShift) {
+                renderDaySchedule();
+            }
+        }
+
+        // Eliminar horario
+        function deleteSchedule(id) {
+            // Eliminar localmente
+            schedules = schedules.filter(schedule => schedule.id !== id);
+            
+            // Guardar datos en localStorage
+            saveData();
+            
+            renderSchedulesTable();
+            loadTeachers();
+            loadTeacherNames();
+            alert("Horario eliminada correctamente");
+            
+            // Si estamos viendo un día, actualizar la vista
+            if (currentDay && currentShift) {
+                renderDaySchedule();
+            }
+        }
+
+        // Función para actualizar gráficos de licencias
+        function updateLicenseCharts() {
+            // Gráfico de licencias por docente
+            const teacherCounts = {};
+            leaves.forEach(leave => {
+                if (teacherCounts[leave.teacherName]) {
+                    teacherCounts[leave.teacherName]++;
+                } else {
+                    teacherCounts[leave.teacherName] = 1;
+                }
+            });
+            
+            const teacherLabels = Object.keys(teacherCounts);
+            const teacherData = Object.values(teacherCounts);
+            
+            const teacherCtx = document.getElementById('teacherLicenseChart').getContext('2d');
+            
+            // Destruir gráfico anterior si existe
+            if (window.teacherChart) {
+                window.teacherChart.destroy();
+            }
+            
+            window.teacherChart = new Chart(teacherCtx, {
+                type: 'pie',
+                data: {
+                    labels: teacherLabels,
+                    datasets: [{
+                        data: teacherData,
+                        backgroundColor: [
+                            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                            '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
+                            '#6A4C93', '#F15BB5', '#00BBF9', '#00F5D4'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Licencias por Docente'
+                        }
+                    }
+                }
+            });
+            
+            // Gráfico de licencias por tipo
+            const typeCounts = {};
+            leaves.forEach(leave => {
+                if (typeCounts[leave.type]) {
+                    typeCounts[leave.type]++;
+                } else {
+                    typeCounts[leave.type] = 1;
+                }
+            });
+            
+            const typeLabels = Object.keys(typeCounts);
+            const typeData = Object.values(typeCounts);
+            
+            const typeCtx = document.getElementById('licenseTypeChart').getContext('2d');
+            
+            // Destruir gráfico anterior si existe
+            if (window.typeChart) {
+                window.typeChart.destroy();
+            }
+            
+            window.typeChart = new Chart(typeCtx, {
+                type: 'pie',
+                data: {
+                    labels: typeLabels,
+                    datasets: [{
+                        data: typeData,
+                        backgroundColor: [
+                            '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', 
+                            '#9966FF', '#FF9F40', '#8AC926', '#1982C4',
+                            '#6A4C93', '#F15BB5', '#00BBF9', '#00F5D4'
+                        ]
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'right',
+                        },
+                        title: {
+                            display: true,
+                            text: 'Licencias por Tipo'
+                        }
+                    }
+                }
+            });
+        }
+
+        // Exportar horarios a PDF
+        function exportSchedulePDF() {
+            const { jsPDF } = window.jspdf;
+            // Crear PDF en orientación horizontal
+            const doc = new jsPDF('l', 'mm', 'a4');
+            
+            // Título
+            doc.setFontSize(16);
+            doc.text(`Horarios del ${currentDay} - Turno ${currentShift}`, 20, 20);
+            
+            // Fecha
+            doc.setFontSize(10);
+            doc.text(`Fecha: ${document.getElementById('currentDate').textContent}`, 20, 30);
+            
+            // Tabla
+            let yPosition = 50;
+            const headers = ['Hora', '1° 1°', '1° 2°', '1° 3°', '2° 1°', '2° 2°', '2° 3°', '3° 1°', '3° 2°', '3° 3°', '4° 1°', '4° 2°', '4° 3°', '5° 1°', '5° 2°', '5° 3°'];
+            
+            doc.setFontSize(7);
+            let xPosition = 10;
+            headers.forEach(header => {
+                doc.text(header, xPosition, yPosition);
+                xPosition += 17;
+            });
+            
+            yPosition += 10;
+            
+            // Filas
+            const table = document.getElementById('dayScheduleTable');
+            for (let i = 0; i < table.rows.length; i++) {
+                const row = table.rows[i];
+                xPosition = 10;
+                
+                for (let j = 0; j < row.cells.length; j++) {
+                    const cell = row.cells[j];
+                    let cellText = cell.textContent.trim();
+                    
+                    if (cellText.length > 20) {
+                        cellText = cellText.substring(0, 20) + '...';
+                    }
+                    
+                    doc.text(cellText, xPosition, yPosition);
+                    xPosition += 17;
+                }
+                
+                yPosition += 6;
+                
+                // Nueva página si es necesario
+                if (yPosition > 180) {
+                    doc.addPage('l');
+                    yPosition = 20;
+                }
+            }
+            
+            doc.save(`horarios_${currentDay}_${currentShift}.pdf`);
+        }
+
+        // Exportar licencias a PDF
+        function exportLicensesPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            // Título
+            doc.setFontSize(16);
+            doc.text('Licencias Registradas', 20, 20);
+            
+            // Fecha
+            doc.setFontSize(10);
+            doc.text(`Fecha: ${new Date().toLocaleDateString('es-ES')}`, 20, 30);
+            
+            // Tabla
+            let yPosition = 50;
+            const headers = ['Docente', 'Tipo', 'Fecha Inicio', 'Fecha Fin', 'Días', 'Horas'];
+            
+            doc.setFontSize(8);
+            let xPosition = 10;
+            headers.forEach(header => {
+                doc.text(header, xPosition, yPosition);
+                xPosition += 35;
+            });
+            
+            yPosition += 10;
+            
+            // Filas
+            leaves.forEach(leave => {
+                const startDate = new Date(leave.startDate);
+                const endDate = new Date(leave.endDate);
+                const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24)) + 1;
+                
+                // Calcular horas REALES afectadas
+                const hoursAffected = calculateActualHoursAffected(leave);
+                
+                const rowData = [
+                    leave.teacherName,
+                    leave.type,
+                    formatDate(startDate),
+                    formatDate(endDate),
+                    daysDiff.toString(),
+                    hoursAffected.toString()
+                ];
+                
+                xPosition = 10;
+                rowData.forEach(data => {
+                    let cellText = data;
+                    
+                    if (cellText.length > 20) {
+                        cellText = cellText.substring(0, 20) + '...';
+                    }
+                    
+                    doc.text(cellText, xPosition, yPosition);
+                    xPosition += 35;
+                });
+                
+                yPosition += 6;
+                
+                // Nueva página si es necesario
+                if (yPosition > 280) {
+                    doc.addPage();
+                    yPosition = 20;
+                }
+            });
+            
+            doc.save('licencias_registradas.pdf');
+        }
+
+        // Exportar datos a PDF
+        function exportDataPDF() {
+            const { jsPDF } = window.jspdf;
+            // Crear PDF en orientación horizontal para mejor visualización
+            const doc = new jsPDF('l', 'mm', 'a4');
+            
+            // Título
+            doc.setFontSize(16);
+            doc.text('Horarios Cargados', 20, 20);
+            
+            // Fecha
+            doc.setFontSize(10);
+            doc.text(`Fecha: ${new Date().toLocaleDateString('es-ES')}`, 20, 30);
+            
+            // Tabla
+            let yPosition = 50;
+            const headers = ['Docente', 'Turno', 'Curso', 'Materia', 'Día', 'Hora'];
+            
+            doc.setFontSize(8);
+            let xPosition = 10;
+            headers.forEach(header => {
+                doc.text(header, xPosition, yPosition);
+                xPosition += 40;
+            });
+            
+            yPosition += 10;
+            
+            // Filas
+            schedules.forEach(schedule => {
+                const rowData = [
+                    schedule.teacherName,
+                    schedule.shift,
+                    `${schedule.year}° ${schedule.division}`,
+                    schedule.subject,
+                    schedule.day,
+                    `${schedule.hour}° Hora`
+                ];
+                
+                xPosition = 10;
+                rowData.forEach(data => {
+                    let cellText = data;
+                    
+                    if (cellText.length > 15) {
+                        cellText = cellText.substring(0, 15) + '...';
+                    }
+                    
+                    doc.text(cellText, xPosition, yPosition);
+                    xPosition += 40;
+                });
+                
+                yPosition += 6;
+                
+                // Nueva página si es necesario
+                if (yPosition > 180) {
+                    doc.addPage('l');
+                    yPosition = 20;
+                }
+            });
+            
+            doc.save('horarios_cargados.pdf');
+        }
+    </script>
+</body>
+</html>
